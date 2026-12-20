@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vietnam Coastal Racing</title>
+<style>
+:root{--gold:#f5c45e;--dark:#10231f}
+*{box-sizing:border-box}
+body{margin:0;background:#081713;color:#fff;font-family:Arial,Helvetica,sans-serif;display:grid;place-items:center;min-height:100vh;padding:18px}
+.shell{width:min(100%,980px)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;flex-wrap:wrap}
+h1{font-size:clamp(20px,4vw,30px);margin:0;color:#ffe09a;letter-spacing:1px}
+.sub{font-size:12px;color:#b9d4ca;margin-top:4px}
+.pill{background:#17352d;border:1px solid #477365;border-radius:99px;padding:8px 13px;font-size:12px}
+.stage{position:relative;overflow:hidden;border:2px solid #b88a3e;border-radius:18px;background:#64c9e8;box-shadow:0 18px 60px #0008}
+canvas{display:block;width:100%;height:auto;touch-action:none}
+.hud{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.hudbox{background:#071b1bd9;border:1px solid #f3c45e88;border-radius:12px;padding:8px 11px;font-weight:bold;font-size:13px;line-height:1.55;text-shadow:0 1px #000}
+.hudbox span{color:#ffda78}
+.pause{pointer-events:auto;border:0;border-radius:50%;width:42px;height:42px;background:#1685c8;color:white;font-size:18px;font-weight:bold}
+.overlay[hidden]{display:none!important}.overlay{position:absolute;inset:0;background:#061713b8;display:grid;place-items:center;text-align:center;padding:20px}
+.panel{max-width:440px;background:#102b25f2;border:1px solid #e5b951;border-radius:18px;padding:25px;box-shadow:0 10px 35px #0008}
+.panel h2{margin:0 0 10px;color:#ffdc83;font-size:28px}
+.panel p{color:#d8e5df;line-height:1.55}
+button.action{border:0;background:linear-gradient(135deg,#ffe08b,#e8a936);color:#18231d;font-weight:800;padding:12px 22px;border-radius:99px;cursor:pointer}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
+.arrows{display:flex;gap:10px}
+.ctrl{width:58px;height:48px;border:1px solid #6ca697;border-radius:14px;background:#173c34;color:#fff;font-size:23px;touch-action:none}
+.nitro{background:#0c78c9;border-color:#69c8ff;font-size:13px;font-weight:bold;padding:0 16px}
+.hint{font-size:12px;color:#a9c2b8;text-align:center;margin-top:10px}
+@media(max-width:560px){body{padding:8px}.hud{inset:7px 7px auto}.hudbox{font-size:10px;padding:6px 7px}.pause{width:34px;height:34px}.ctrl{width:52px;height:46px}.pill{font-size:10px}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="top"><div><h1>🏁 VIETNAM COASTAL RACING</h1><div class="sub">Đua xe ven biển • Thu thập xu • Né chướng ngại vật</div></div><div class="pill">← → / A D để lái · Space để Nitro</div></div>
+  <div class="stage">
+    <canvas id="game" width="900" height="560" aria-label="Game đua xe ven biển"></canvas>
+    <div class="hud">
+      <div class="hudbox">🏆 Điểm: <span id="score">0</span><br>🪙 Xu: <span id="coins">0</span></div>
+      <div class="hudbox" style="text-align:center">Vòng: <span id="lap">1</span>/3<br><span id="status">READY</span></div>
+      <div style="display:flex;gap:7px;align-items:flex-start"><div class="hudbox">⚡ <span id="speed">0</span> KM/H</div><button class="pause" id="pause" aria-label="Tạm dừng">Ⅱ</button></div>
+    </div>
+    <div class="overlay" id="startScreen"><div class="panel"><h2>Coastal Rush</h2><p>Lái xe trên cung đường ven biển Việt Nam. Thu thập xu vàng, lấy năng lượng Nitro và tránh những xe khác cùng chướng ngại vật.</p><button class="action" id="start">BẮT ĐẦU ĐUA</button></div></div>
+    <div class="overlay" id="endScreen" hidden><div class="panel"><h2 id="endTitle">Hoàn thành!</h2><p id="endText"></p><button class="action" id="again">ĐUA LẠI</button></div></div>
+  </div>
+  <div class="controls">
+    <div class="arrows"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+    <button class="ctrl nitro" id="nitro">⚡ N₂O NITRO</button>
+  </div>
+  <div class="hint">Máy tính: phím ← → hoặc A / D, Space để tăng tốc. Điện thoại: chạm giữ các nút điều khiển.</div>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+const $=id=>document.getElementById(id);
+const W=c.width,H=c.height;
+let running=false,paused=false,over=false,frame=0,score=0,coins=0,lap=1,speed=0,playerX=.5,traffic=[],pickups=[],particles=[],distance=0,nitro=100,boost=0,shake=0;
+const keys={left:false,right:false,nitro:false};
+const road={left:W*.29,right:W*.71};
+function reset(){frame=0;score=0;coins=0;lap=1;speed=0;playerX=.5;traffic=[];pickups=[];particles=[];distance=0;nitro=100;boost=0;shake=0;over=false;paused=false;updateHud()}
+function updateHud(){$('score').textContent=Math.floor(score);$('coins').textContent=coins;$('lap').textContent=lap;$('speed').textContent=Math.round(speed);$('status').textContent=paused?'PAUSED':running?'RACING':'READY'}
+function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function car(x,y,w,h,color,player=false){
+ ctx.save();ctx.translate(x,y);
+ ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(0,h*.43,w*.65,h*.18,0,0,Math.PI*2);ctx.fill();
+ rounded(-w*.5,-h*.5,w,h,9,color);
+ rounded(-w*.34,-h*.34,w*.68,h*.28,5,player?'#bcecff':'#d5e7ec');
+ rounded(-w*.36,h*.08,w*.72,h*.22,5,player?'#b8e7f8':'#b6c5c9');
+ ctx.fillStyle='#151c20';ctx.fillRect(-w*.52,-h*.28,w*.12,h*.25);ctx.fillRect(w*.40,-h*.28,w*.12,h*.25);ctx.fillRect(-w*.52,h*.2,w*.12,h*.25);ctx.fillRect(w*.40,h*.2,w*.12,h*.25);
+ ctx.fillStyle='#ffe6a0';ctx.fillRect(-w*.34,-h*.47,w*.18,4);ctx.fillRect(w*.16,-h*.47,w*.18,4);
+ if(player){ctx.fillStyle='#fff';ctx.fillRect(-w*.08,-h*.47,w*.16,h*.88);ctx.fillStyle='#e33b2f';ctx.fillRect(-w*.42,h*.37,w*.18,5);ctx.fillRect(w*.24,h*.37,w*.18,5);ctx.fillStyle='#222';ctx.fillRect(-w*.45,-h*.55,w*.9,5)}
+ ctx.restore();
+}
+function scenery(){
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#56c9ee');sky.addColorStop(.62,'#b7e9dc');sky.addColorStop(1,'#e9d69c');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ // distant mountains and sea
+ ctx.fillStyle='#6caaa0';ctx.beginPath();ctx.moveTo(0,230);for(let x=0;x<=W;x+=90)ctx.lineTo(x,180+Math.sin(x*.015+frame*.002)*28);ctx.lineTo(W,310);ctx.lineTo(0,310);ctx.fill();
+ ctx.fillStyle='#28a8c0';ctx.fillRect(0,260,W,110);
+ for(let i=0;i<18;i++){let x=(i*71+frame*.6)%W;ctx.strokeStyle='#d9f6e9aa';ctx.beginPath();ctx.moveTo(x,285+(i%4)*17);ctx.lineTo(x+32,285+(i%4)*17);ctx.stroke()}
+ // coast sand
+ ctx.fillStyle='#e6c887';ctx.fillRect(0,365,W,195);
+ // road
+ ctx.fillStyle='#303b40';ctx.beginPath();ctx.moveTo(W*.29,220);ctx.lineTo(W*.71,220);ctx.lineTo(W*.91,H);ctx.lineTo(W*.09,H);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#f8f3d2';ctx.lineWidth=5;ctx.setLineDash([26,24]);ctx.lineDashOffset=-frame*3;ctx.beginPath();ctx.moveTo(W*.5,225);ctx.lineTo(W*.5,H);ctx.stroke();ctx.setLineDash([]);
+ ctx.strokeStyle='#e8e4cb';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(W*.31,225);ctx.lineTo(W*.11,H);ctx.moveTo(W*.69,225);ctx.lineTo(W*.89,H);ctx.stroke();
+ // palms and roadside signs
+ for(let i=0;i<7;i++){let y=((i*105+frame*2.4)%(H+130))-50;let side=i%2?1:-1;let x=W*.5+side*(W*.28+(y/H)*W*.20);ctx.strokeStyle='#79512c';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x,y+42);ctx.lineTo(x+side*7,y-15);ctx.stroke();ctx.strokeStyle='#16734d';ctx.lineWidth=5;for(let k=-2;k<=2;k++){ctx.beginPath();ctx.moveTo(x+side*7,y-15);ctx.quadraticCurveTo(x+k*20,y-43,x+k*27,y-25);ctx.stroke()}}
+ // clouds
+ for(let i=0;i<5;i++){let x=(i*210-frame*.25+W*2)%W,y=50+(i%3)*32;ctx.fillStyle='#ffffffaa';ctx.beginPath();ctx.arc(x,y,22,0,7);ctx.arc(x+24,y-8,27,0,7);ctx.arc(x+50,y,20,0,7);ctx.fill()}
+}
+function spawn(){
+ if(frame%54===0){let lane=[.36,.5,.64][Math.floor(Math.random()*3)];traffic.push({x:lane,y:-80,color:['#2387c9','#f2b82e','#45a96a'][Math.floor(Math.random()*3)],speed:.7+Math.random()*.5})}
+ if(frame%34===0){let lane=[.36,.5,.64][Math.floor(Math.random()*3)];pickups.push({x:lane,y:-30,type:Math.random()<.17?'nitro':'coin'})}
+ if(frame%170===0){let lane=[.36,.5,.64][Math.floor(Math.random()*3)];traffic.push({x:lane,y:-60,obstacle:true})}
+}
+function drawItems(){
+ for(const t of traffic){let y=t.y,scale=.55+y/H*.6,x=W*(t.x);if(t.obstacle){ctx.fillStyle='#f2e8d0';ctx.fillRect(x-24,y-9,48,18);ctx.fillStyle='#d43b2e';for(let k=-2;k<=2;k++)ctx.fillRect(x+k*10-3,y-9,6,18)}else car(x,y,34*scale,62*scale,t.color)}
+ for(const p of pickups){let x=W*p.x,y=p.y;ctx.save();ctx.translate(x,y);if(p.type==='coin'){ctx.fillStyle='#ffce42';ctx.beginPath();ctx.arc(0,0,12,0,7);ctx.fill();ctx.strokeStyle='#fff0a0';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#9b6510';ctx.font='bold 13px Arial';ctx.textAlign='center';ctx.fillText('$',0,5)}else{ctx.fillStyle='#52d8ff';ctx.shadowColor='#2ac8ff';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(0,0,14,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 19px Arial';ctx.textAlign='center';ctx.fillText('⚡',0,7)}ctx.restore()}
+}
+function draw(){
+ ctx.save();if(shake>0){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.85}
+ scenery();drawItems();
+ let px=W*(.29+playerX*.42),py=H-105;
+ if(boost>0){ctx.fillStyle='#ff9e31';ctx.beginPath();ctx.moveTo(px-10,py+32);ctx.lineTo(px,py+70+Math.random()*12);ctx.lineTo(px+10,py+32);ctx.fill();ctx.fillStyle='#fff3a3';ctx.beginPath();ctx.moveTo(px-5,py+32);ctx.lineTo(px,py+55);ctx.lineTo(px+5,py+32);ctx.fill()}
+ car(px,py,52,88,'#df342d',true);
+ // progress bar
+ ctx.fillStyle='#071b1b99';ctx.fillRect(W*.34,H-18,W*.32,7);ctx.fillStyle='#f6c95e';ctx.fillRect(W*.34,H-18,W*.32*(distance%3000)/3000,7);
+ ctx.restore();
+}
+function collide(a,b){return Math.abs(a.x-b.x)<.055&&Math.abs(a.y-b.y)<62}
+function tick(){
+ if(!running||paused||over)return;
+ frame++;distance+=1+speed*.12;score+=Math.max(1,Math.round(speed/35));
+ if(keys.left)playerX=Math.max(0,playerX-.012);if(keys.right)playerX=Math.min(1,playerX+.012);
+ const boosting=keys.nitro&&nitro>0;if(boosting){nitro=Math.max(0,nitro-1.25);boost=8;speed= Math.min(220,speed+3)}else{boost=Math.max(0,boost-1);nitro=Math.min(100,nitro+.16);speed=Math.min(150,speed+.35)}
+ spawn();
+ const player={x:.29+playerX*.42,y:H-105};
+ for(const t of traffic){t.y+=3+t.speed*2+speed*.025;if(!t.obstacle&&collide(player,t)){shake=13;speed=Math.max(35,speed*.55);score=Math.max(0,score-80);t.y=H+100}}
+ for(const p of pickups){p.y+=4+speed*.018;if(Math.abs(player.x-p.x)<.055&&Math.abs(player.y-p.y)<58){if(p.type==='coin'){coins++;score+=150}else nitro=Math.min(100,nitro+35);p.y=H+200}}
+ traffic=traffic.filter(t=>t.y<H+100);pickups=pickups.filter(p=>p.y<H+60);
+ if(distance>=9000){finish(true);return}
+ lap=Math.min(3,Math.floor(distance/3000)+1);updateHud();draw();requestAnimationFrame(tick);
+}
+function finish(win){running=false;over=true;$('endTitle').textContent=win?'🏆 Về đích!':'Kết thúc lượt đua';$('endText').textContent=`Điểm: ${Math.floor(score)} · Xu thu thập: ${coins} · ${win?'Bạn đã hoàn thành 3 vòng đua!':'Hãy thử lại để đạt điểm cao hơn.'}`;$('endScreen').hidden=false;updateHud();draw()}
+function start(){reset();running=true;$('startScreen').hidden=true;$('endScreen').hidden=true;updateHud();requestAnimationFrame(tick)}
+function togglePause(){if(!running)return;paused=!paused;$('pause').textContent=paused?'▶':'Ⅱ';updateHud();if(!paused)requestAnimationFrame(tick);else draw()}
+$('start').onclick=start;$('again').onclick=start;$('pause').onclick=togglePause;
+function bindHold(id,key){const el=$(id);const on=e=>{e.preventDefault();keys[key]=true};const off=e=>{e.preventDefault();keys[key]=false};el.addEventListener('pointerdown',on);['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,off))}
+bindHold('left','left');bindHold('right','right');bindHold('nitro','nitro');
+window.addEventListener('keydown',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=true;if(['ArrowRight','d','D'].includes(e.key))keys.right=true;if(e.code==='Space'){e.preventDefault();keys.nitro=true}if(e.key==='Escape')togglePause()});
+window.addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.left=false;if(['ArrowRight','d','D'].includes(e.key))keys.right=false;if(e.code==='Space')keys.nitro=false});
+reset();draw();
+})();
+</script>
+</body></html>
