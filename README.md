@@ -55,3 +55,30 @@ Use the language selector in the top navigation to switch the website between Vi
 ## Latest content and display fixes
 - The map section keeps its original heading and now displays the supplied Hanoi 5 days / 4 nights itinerary artwork, followed by the supplied Character Design reference sheet.
 - The game overlay now honors the `hidden` state, so the replay/results panel does not cover the active game. It appears only after the race ends.
+
+
+## Interactive Vietnam destination map
+The map section now includes a pannable and zoomable OpenStreetMap with clickable markers for major destinations across Vietnam. Each marker opens a short description and a link to view the destination in Google Maps. The original Hanoi itinerary artwork and Character Design image remain below the map.
+
+
+## Universal map and food image fixes
+- Replaced the external Leaflet tile map with a self-contained illustrated Vietnam map. Destination pins and detail cards work without loading third-party map tiles.
+- Updated pho and banh mi photographs to stable original Wikimedia Commons file URLs.
+- The map links out to Google Maps for full navigation. The website itself remains a static site and can be opened on other devices after publishing to a public host such as GitHub Pages.
+
+## Publish for access from another computer
+Do not open `index.html` only from your local computer if you want a shareable public URL. Upload the complete contents of this ZIP to a GitHub repository, enable **Settings → Pages → Deploy from a branch → main / root**, then share the generated `https://<username>.github.io/<repository>/` address. Keep the `assets/` and `racing-game/` folders beside `index.html`.
+
+
+## Food photography
+The phở and bánh mì gallery cards now use locally bundled generated food photographs, so those two images do not depend on external image hosts.
+
+
+## Full GitHub Pages deployment checklist
+This is a static website. For every section to load, upload the *contents* of this folder to the repository root (not the enclosing folder), preserving exact names and case:
+- `index.html`
+- `assets/` (includes the two food images, Hanoi tour image, character design image, MP4 video, and slide thumbnails)
+- `racing-game/index.html`
+- `Vietnam_Heritage_Presentation.pptx`
+
+In GitHub Pages, publish from branch `main`, folder `/(root)`. Relative URLs (`./assets/...`, `./racing-game/...`) are used so the project site works under `/dulichvietnam/` as well as on localhost. After committing, wait for the Pages deployment to finish, then hard-refresh the page (Ctrl+F5). Do not upload only `index.html` or only the ZIP file.
